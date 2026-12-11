@@ -1,6 +1,6 @@
 "use client";
+import { LocaleLink as Link, LanguageSwitch, useCopy } from "@/components/locale";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpLeft, BookOpen, Building2, ClipboardList, Columns3, FileText, Handshake, Mail, ChartNoAxesCombined, ChevronLeft, CircleUserRound, FlaskConical, Gauge, LayoutDashboard, LogOut, Menu, MessageSquare, Network, Plus, Settings2, ShieldCheck, Sparkles, ThumbsUp, Users, X } from "lucide-react";
 import { adminPost, Brand, Busy, External, fetchJson, Notice } from "@/components/ui";
@@ -14,6 +14,7 @@ import { Activities, Deals, Directory, Overdue, Reports } from "@/components/sal
 import { Documents } from "@/components/sales/documents";
 import { Campaigns } from "@/components/sales/campaigns";
 import { SalesAssistant } from "@/components/sales/intelligence";
+import { numberLocale, tehran, websiteFor } from "@/lib/i18n/locale";
 import { roles } from "@/lib/domain";
 import type { Role } from "@/lib/domain";
 
@@ -74,6 +75,7 @@ type User={role:Role;email:string};
 type Session={user:User|null;demo:boolean};
 
 export function Admin({view,initialId,contactId,dealId,activityState}:{view?:string;initialId?:string;contactId?:string;dealId?:string;activityState?:string}) {
+  const { t, path, locale }=useCopy();
   const item=navigation.find(({id})=>id===view)??navigation[0];
   const section=item.id;
   const [session,setSession]=useState<Session>();
@@ -86,11 +88,11 @@ export function Admin({view,initialId,contactId,dealId,activityState}:{view?:str
   useEffect(()=>{
     const abort=new AbortController();
     fetchJson<Session>("/api/admin?section=session",{signal:abort.signal}).then((session)=>{
-      if (!session.user) router.replace("/login");
+      if (!session.user) router.replace(path("/login"));
       setSession(session);
     }).catch((e)=>{if(!abort.signal.aborted)setSessionError(e.message);});
     return ()=>abort.abort();
-  },[router]);
+  },[router,path]);
   useEffect(()=>{setMenu(false);setLead(section==="leads"?initialId:undefined);},[section,initialId]);
 
   const role=session?.user?.role;
@@ -98,12 +100,11 @@ export function Admin({view,initialId,contactId,dealId,activityState}:{view?:str
     id==="playground"?Boolean(role&&["owner","admin","editor"].includes(role)):true;
   const canAdd=Boolean(role&&["owner","admin","operator"].includes(role));
   const refresh=()=>setRev((n)=>n+1);
-  const {weekday,day,month,year}=Object.fromEntries(new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(new Date()).map(({type,value})=>[type,value]));
-  const today=`${weekday}، ${day} ${month} ${year}`;
+  const today=new Intl.DateTimeFormat(numberLocale(locale),{timeZone:tehran,dateStyle:"full"}).format(new Date());
   let content:React.ReactNode=<Busy/>;
   if (sessionError) content=<Notice error>{sessionError}</Notice>;
   if (role) {
-    if (!visible(section)) content=<Notice error>به این بخش دسترسی ندارید.</Notice>;
+    if (!visible(section)) content=<Notice error>{t("به این بخش دسترسی ندارید.")}</Notice>;
     else switch(section) {
       case "overview": content=<div className="dashboard-body"><Overdue rev={rev}/><Dashboard rev={rev} open={setLead}/></div>;break;
       case "leads": content=<Leads rev={rev} open={setLead} role={role}/>;break;
@@ -128,29 +129,29 @@ export function Admin({view,initialId,contactId,dealId,activityState}:{view?:str
     }
   }
   return <div className="app-shell">
-    <a className="skip" href="#workspace">رفتن به محتوای اصلی</a>
-    {menu&&<button className="menu-overlay" aria-label="بستن فهرست" onClick={()=>setMenu(false)}/>}
-    <aside className={`sidebar ${menu?"menu-open":""}`} aria-label="فضای کاری MYM">
+    <a className="skip" href="#workspace">{t("رفتن به محتوای اصلی")}</a>
+    {menu&&<button className="menu-overlay" aria-label={t("بستن فهرست")} onClick={()=>setMenu(false)}/>}
+    <aside className={`sidebar ${menu?"menu-open":""}`} aria-label={t("فضای کاری MYM")}>
       <div className="sidebar-brand">
-        <Link href="/admin" aria-label="MYM · نمای کلی"><Brand/></Link>
-        <button className="icon-button mobile-close" aria-label="بستن فهرست" onClick={()=>setMenu(false)}><X size={20}/></button>
-        <p>مدیریت مشتریان</p>
+        <Link href="/admin" aria-label={t("MYM · نمای کلی")}><Brand/></Link>
+        <button className="icon-button mobile-close" aria-label={t("بستن فهرست")} onClick={()=>setMenu(false)}><X size={20}/></button>
+        <p>{t("مدیریت مشتریان")}</p>
       </div>
-      <nav className="side-nav" aria-label="بخش‌های مدیریت">
-        {groups.map(group=><div className="side-group" key={group.name}>
-          {group.items.length>1&&<p>{group.name}</p>}
+      <nav className="side-nav" aria-label={t("بخش‌های مدیریت")}>
+        {groups.map(group=><div className="side-group" key={t(group.name)}>
+          {group.items.length>1&&<p>{t(group.name)}</p>}
           {navigation.filter(entry=>group.items.includes(entry.id)&&visible(entry.id)).map(({id,label,icon:Icon})=><Link className={id===section?"side-active":""}
             href={sectionHref(id)} key={id} aria-current={id===section?"page":undefined} onClick={()=>setMenu(false)}>
-            <Icon size={18}/><span>{label}</span>{id===section&&<i aria-hidden="true"/>}
+            <Icon size={18}/><span>{t(label)}</span>{id===section&&<i aria-hidden="true"/>}
           </Link>)}
         </div>)}
       </nav>
       <div className="sidebar-end">
-        <Link href="/consultant"><Sparkles size={18}/><span>باز کردن دستیار</span><ArrowUpLeft size={15}/></Link>
-        {session?.user&&<div className="sidebar-account"><span className="account-avatar"><CircleUserRound size={20}/></span><div><strong>{session.demo?"محمد مقدم":<Link href="/admin/account">{roles[session.user.role]}</Link>}</strong>
-          <small>{session.demo?"حساب آزمایشی مالک":session.user.email}</small></div>
-          {!session.demo&&<button className="logout" aria-label="خروج" onClick={async()=>{
-            try {await adminPost("logout");router.replace("/login");}
+        <Link href="/consultant"><Sparkles size={18}/><span>{t("باز کردن دستیار")}</span><ArrowUpLeft size={15}/></Link>
+        {session?.user&&<div className="sidebar-account"><span className="account-avatar"><CircleUserRound size={20}/></span><div><strong>{session.demo?t("محمد مقدم"):<Link href="/admin/account">{t(roles[session.user.role])}</Link>}</strong>
+          <small>{session.demo?t("حساب آزمایشی مالک"):session.user.email}</small></div>
+          {!session.demo&&<button className="logout" aria-label={t("خروج")} onClick={async()=>{
+            try {await adminPost("logout");router.replace(path("/login"));}
             catch(e) {setSessionError((e as Error).message);}
           }}><LogOut size={17}/></button>}
         </div>}
@@ -159,18 +160,19 @@ export function Admin({view,initialId,contactId,dealId,activityState}:{view?:str
     <div className="app-content">
       <header className="topbar">
         <div className="breadcrumbs">
-          <button className="icon-button mobile-menu" type="button" aria-label="باز کردن فهرست" aria-expanded={menu} onClick={()=>setMenu(true)}><Menu size={23}/></button>
-          <Link href="/admin">فضای کاری</Link><ChevronLeft size={14}/><strong>{item.label}</strong>
+          <button className="icon-button mobile-menu" type="button" aria-label={t("باز کردن فهرست")} aria-expanded={menu} onClick={()=>setMenu(true)}><Menu size={23}/></button>
+          <Link href="/admin">{t("فضای کاری")}</Link><ChevronLeft size={14}/><strong>{t(item.label)}</strong>
         </div>
         <div className="top-actions">
-          {session?.demo&&<span className="demo-badge"><i/> پیش‌نمایش آزمایشی</span>}
-          <External className="top-site" href="https://www.mym.name/fa/">وب‌سایت MYM</External>
+          {session?.demo&&<span className="demo-badge"><i/> {t("پیش‌نمایش آزمایشی")}</span>}
+          <LanguageSwitch/>
+          <External className="top-site" href={websiteFor(locale)}>{t("وب‌سایت MYM")}</External>
         </div>
       </header>
       <main className="workspace" id="workspace">
         <header className="workspace-header">
-          <div><p className="workspace-date">{today}</p><h1>{item.label}</h1><p>{descriptions[section]}</p></div>
-          {canAdd&&["overview","leads"].includes(section)&&<button className="button primary action-new" onClick={()=>setNewLead(true)}><Plus size={20}/> ثبت درخواست</button>}
+          <div><p className="workspace-date">{today}</p><h1>{t(item.label)}</h1><p>{t(descriptions[section])}</p></div>
+          {canAdd&&["overview","leads"].includes(section)&&<button className="button primary action-new" onClick={()=>setNewLead(true)}><Plus size={20}/> {t("ثبت درخواست")}</button>}
         </header>
         {content}
       </main>

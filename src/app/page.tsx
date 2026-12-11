@@ -1,2 +1,4 @@
 import { redirect } from "next/navigation";
-export default function Home() { redirect("/admin"); }
+import { pathFor } from "@/lib/i18n/locale";
+import { requestLocale } from "@/lib/i18n/server";
+export default async function Home() { redirect(pathFor(await requestLocale(),"/admin")); }

@@ -1,4 +1,6 @@
 import "server-only";
+import { direction, type Locale } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import { z } from "zod";
 import { demoMode, Failure } from "@/lib/store";
 import { delivery } from "./store";
@@ -6,7 +8,7 @@ import { delivery } from "./store";
 const maxPdfBytes=2_900_000;
 const email=z.email().max(254);
 type Attachment={filename:string;content:string};
-type Message={to:string[];subject:string;text:string;url?:string;attachment?:Attachment;bcc?:string[]};
+type Message={locale?:Locale;to:string[];subject:string;text:string;url?:string;attachment?:Attachment;bcc?:string[]};
 const escape=(text:string)=>text.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));
 
 export function mailAvailable() {
@@ -30,6 +32,7 @@ export async function pdfAttachment(pdf:FormDataEntryValue|null,number:string):P
 
 export async function deliver(key:string,message:Message,campaignRevision?:number) {
   if(!mailAvailable())throw new Failure(503,"ارسال ایمیل تنظیم نشده است. کلید Resend و فرستنده را تنظیم کنید یا لینک سند را دستی به اشتراک بگذارید.");
+  const locale=message.locale??"fa";
   const to=z.array(email).min(1).max(2).parse(message.to);
   const bcc=message.bcc?.filter(address=>!to.includes(address));
   const claim=await delivery<{lease?:string;sent?:boolean}>("claim",{key,revision:campaignRevision});
@@ -43,7 +46,7 @@ export async function deliver(key:string,message:Message,campaignRevision?:numbe
         headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":key},
         body:JSON.stringify({from:process.env.RESEND_FROM,to,bcc,subject:message.subject.replace(/[\r\n]/g," ").slice(0,200),
           text:message.text+(message.url?"\n\n"+message.url:""),
-          html:`<!doctype html><html lang="fa" dir="rtl"><body style="margin:0;background:#f6f9fc;font-family:Tahoma,Arial,sans-serif;color:#10212e"><main style="width:92%;max-width:620px;margin:24px auto;background:#fff;border:1px solid #cedce2"><header style="padding:18px 24px;color:#fff;background:#0f3d63;border-bottom:3px solid #b5853a"><b>MYM</b></header><section style="padding:24px;line-height:1.9"><p>${escape(message.text).replace(/\n/g,"<br>")}</p>${message.url?`<p><a style="color:#0f3d63" href="${escape(message.url)}">مشاهدهٔ سند</a></p>`:""}</section></main></body></html>`,
+          html:`<!doctype html><html lang="${locale}" dir="${direction(locale)}"><body style="margin:0;background:#f6f9fc;font-family:Tahoma,Arial,sans-serif;color:#10212e"><main style="width:92%;max-width:620px;margin:24px auto;background:#fff;border:1px solid #cedce2"><header style="padding:18px 24px;color:#fff;background:#0f3d63;border-bottom:3px solid #b5853a"><b>MYM</b></header><section style="padding:24px;line-height:1.9"><p>${escape(message.text).replace(/\n/g,"<br>")}</p>${message.url?`<p><a style="color:#0f3d63" href="${escape(message.url)}">${translate(locale,"مشاهدهٔ سند")}</a></p>`:""}</section></main></body></html>`,
           attachments:message.attachment?[message.attachment]:undefined}),
       });
       if(!response.ok)throw new Failure(502,"سرویس ارسال ایمیل پیام را نپذیرفت. تنظیمات فرستنده و وضعیت سرویس را بررسی کنید.");

@@ -1,4 +1,6 @@
 import "server-only";
+import { translate } from "@/lib/i18n/messages";
+import type { Locale } from "@/lib/i18n/locale";
 import { demoMode, engine, Failure } from "@/lib/store";
 import { preferredModels } from "@/lib/domain";
 import type { ModelConfig } from "@/lib/domain";
@@ -72,14 +74,15 @@ type Event = {
 };
 
 export async function generate(messages: ModelMessage[], config: ModelConfig, delta: (value:string)=>void, options: {
-  signal?:AbortSignal; allowTools?:boolean; example?:string; model?:string;
+  signal?:AbortSignal; allowTools?:boolean; example?:string; model?:string; locale?:Locale;
 } = {}): Promise<Generation> {
+  const t=(value:string)=>translate(options.locale??"fa",value);
   const main=options.model || scheduledModel(config);
   const output: Generation={answer:"",model:main,tokens_in:0,tokens_out:0,cost:0,handoff:false,consult:false};
   if (demoMode) {
-    output.answer=options.example || "برای شروع، کاری را که وقت زیادی از تیم می‌گیرد مشخص کنید. سپس با هم یک معیار قابل‌اندازه‌گیری انتخاب می‌کنیم و یک طرح آزمایشی کوچک را بررسی می‌کنیم.";
-    output.handoff=/مشاور انسانی|با مشاور صحبت|ارتباط با انسان/.test(messages.at(-1)?.content ?? "");
-    output.consult=/ثبت درخواست|درخواست مشاوره/.test(messages.at(-1)?.content ?? "");
+    output.answer=options.example || t("برای شروع، کاری را که وقت زیادی از تیم می‌گیرد مشخص کنید. سپس با هم یک معیار قابل‌اندازه‌گیری انتخاب می‌کنیم و یک طرح آزمایشی کوچک را بررسی می‌کنیم.");
+    output.handoff=/مشاور انسانی|با مشاور صحبت|ارتباط با انسان|talk to (?:a|an) (?:human|advisor)|human advisor/i.test(messages.at(-1)?.content ?? "");
+    output.consult=/ثبت درخواست|درخواست مشاوره|request a consultation|book a consultation/i.test(messages.at(-1)?.content ?? "");
     for (const part of output.answer.match(/.{1,24}/gu) ?? []) {
       if (options.signal?.aborted) throw options.signal.reason;
       await new Promise((resolve)=>setTimeout(resolve,12));
@@ -144,7 +147,7 @@ export async function generate(messages: ModelMessage[], config: ModelConfig, de
       output.consult=[...called.values()].includes("offer_consultation");
       if (!completed && !output.answer) continue;
       if (!output.answer && (output.handoff || output.consult)) {
-        output.answer=output.handoff ? "گفتگو را برای پیگیری به مشاور ارجاع می‌دهم." : "برای شروع، فرم درخواست مشاوره را تکمیل کنید.";
+        output.answer=output.handoff ? t("گفتگو را برای پیگیری به مشاور ارجاع می‌دهم.") : t("برای شروع، فرم درخواست مشاوره را تکمیل کنید.");
         delta(output.answer);
       }
       if (!output.answer) continue;

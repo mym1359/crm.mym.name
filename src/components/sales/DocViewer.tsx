@@ -1,8 +1,8 @@
 "use client";
 
+import { useCopy } from "@/components/locale";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { toFa } from "@/lib/sales/document-brand";
 import { PAGE_H, PAGE_W } from "./sheet-kit";
 
 const MIN_SCALE = 0.25;
@@ -39,6 +39,7 @@ export default function DocViewer({
   variant?: "panel" | "page";
   caption?: string;
 }) {
+  const { t, formatNumber, locale }=useCopy();
   const boxRef = useRef<HTMLDivElement>(null);
   // null = اندازه‌ی خودکار (panel: یک صفحه‌ی کامل، page: هم‌عرض کادر)
   const [zoom, setZoom] = useState<number | null>(null);
@@ -128,24 +129,24 @@ export default function DocViewer({
             setFull((v) => !v);
             setZoom(null);
           }}
-          title={full ? "بازگشت به پنل (Esc)" : "دیدن سند در تمام صفحه"}
+          title={full ? t("بازگشت به پنل (Esc)") : t("دیدن سند در تمام صفحه")}
         >
-          {full ? "بستن تمام‌صفحه" : "تمام‌صفحه"}
+          {full ? t("بستن تمام‌صفحه") : t("تمام‌صفحه")}
         </button>
         <button type="button" className={btn} onClick={() => setZoom(null)}>
-          اندازه‌ی خودکار
+          {t("اندازه‌ی خودکار")}
         </button>
-        <button type="button" className={btn} onClick={() => step(-0.1)} disabled={scale <= MIN_SCALE} aria-label="کوچک‌تر">
+        <button type="button" className={btn} onClick={() => step(-0.1)} disabled={scale <= MIN_SCALE} aria-label={t("کوچک‌تر")}>
           −
         </button>
-        <span className="w-10 text-center text-[0.75rem] tabular-nums text-slate">{toFa(Math.round(scale * 100))}٪</span>
-        <button type="button" className={btn} onClick={() => step(0.1)} disabled={scale >= MAX_SCALE} aria-label="بزرگ‌تر">
+        <span className="w-10 text-center text-[0.75rem] tabular-nums text-slate">{formatNumber(Math.round(scale * 100))}{t("٪")}</span>
+        <button type="button" className={btn} onClick={() => step(0.1)} disabled={scale >= MAX_SCALE} aria-label={t("بزرگ‌تر")}>
           +
         </button>
       </div>
     ) : (
       <button type="button" className={btn} onClick={() => setZoom((z) => (z === null ? 1 : null))}>
-        {zoom === null ? "اندازه‌ی واقعی" : "هم‌عرض صفحه"}
+        {zoom === null ? t("اندازه‌ی واقعی") : t("هم‌عرض صفحه")}
       </button>
     );
 
@@ -160,7 +161,7 @@ export default function DocViewer({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[0.8rem] text-slate">{caption}</p>
+        <p className="text-[0.8rem] text-slate">{t(caption)}</p>
         {controls}
       </div>
 
@@ -183,10 +184,10 @@ export default function DocViewer({
             style={{
               position: "absolute",
               top: 0,
-              right: 0,
+              insetInlineStart: 0,
               width: PAGE_W,
               transform: `scale(${scale})`,
-              transformOrigin: "top right",
+              transformOrigin: locale==="en"?"top left":"top right",
               transition: "none",
             }}
           >

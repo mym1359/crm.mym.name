@@ -1,3 +1,4 @@
+import { localeHeader, localeOf } from "@/lib/i18n/locale";
 import { z } from "zod";
 import { extractSource, indexDocument } from "@/lib/knowledge";
 import { engineSettings, Failure, failure, mayAccess, read, sameOrigin, write } from "@/lib/store";
@@ -30,5 +31,5 @@ export async function POST(request: Request) {
     const content=await extractSource(form,sourceType.data,source);
     const data=await write("save_document",{id:id||null,revision:Number(form.get("revision") ?? 0),title,source_type:sourceType.data,source_url:source,tags,content});
     return Response.json({data});
-  } catch (error) { return failure(error); }
+  } catch (error) { return failure(error,localeOf(request.headers.get(localeHeader))); }
 }

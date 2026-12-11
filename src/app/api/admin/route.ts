@@ -1,3 +1,6 @@
+import { rememberAuthLocale } from "@/lib/i18n/server";
+import { translate } from "@/lib/i18n/messages";
+import { localeHeader, localeOf } from "@/lib/i18n/locale";
 import { salesWrite } from "@/lib/sales/store";
 import { z } from "zod";
 import { catalog, generate } from "@/lib/models";
@@ -61,7 +64,7 @@ export async function GET(request: Request) {
     const data=await read(section,args);
     if (data===null) throw new Failure(404,"رکورد پیدا نشد.");
     return Response.json({data});
-  } catch (error) { return failure(error); }
+  } catch (error) { return failure(error,localeOf(request.headers.get(localeHeader))); }
 }
 
 export async function POST(request: Request) {
@@ -72,6 +75,7 @@ export async function POST(request: Request) {
       if (demoMode) return Response.json({data:true});
       const {email}=validate(z.object({email:z.email().max(180)}),payload);
       const client=await userClient(true);
+      await rememberAuthLocale(localeOf(request.headers.get(localeHeader)),appOrigin.startsWith("https:"));
       const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:appOrigin+"/auth/callback"}});
       if (error?.status===429) throw new Failure(429,"کمی صبر کنید و دوباره تلاش کنید.");
       return Response.json({data:true});
@@ -97,6 +101,7 @@ export async function POST(request: Request) {
       if (demoMode) return Response.json({data:true});
       const {email}=validate(z.object({email:z.email().max(254)}),payload);
       const client=await userClient(true);
+      await rememberAuthLocale(localeOf(request.headers.get(localeHeader)),appOrigin.startsWith("https:"));
       const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:appOrigin+"/auth/callback?recovery=1"});
       if(error?.status===429)throw new Failure(429,"کمی صبر کنید و دوباره تلاش کنید.");
       return Response.json({data:true});
@@ -151,16 +156,19 @@ export async function POST(request: Request) {
       const cfg=await engineSettings();
       const hits=await retrieve(values.question,cfg.embedding);
       if (action==="search_knowledge") return Response.json({data:hits});
+      const locale=localeOf(request.headers.get(localeHeader));
+      const customPrompt=values.prompt?.trim();
+      const language=locale==="en"&&!customPrompt ? "\nReply in English." : "";
       const messages=[
-        {role:"system" as const,content:(values.prompt?.trim() || cfg.prompt.content)+"\n\n"+hits.map((h)=>h.content).join("\n\n")},
+        {role:"system" as const,content:(customPrompt||cfg.prompt.content)+language+"\n\n"+hits.map((h)=>h.content).join("\n\n")},
         {role:"user" as const,content:values.question},
       ];
       const selected=[values.primary ?? cfg["model:web"].model,values.secondary].filter((v):v is string=>Boolean(v));
       const results=await Promise.allSettled(selected.map((model)=>generate(messages,{...cfg["model:web"],fallback_model:""},()=>{},{
-        allowTools:false,model,example:demoMode?hits[0]?.content:undefined,signal:request.signal,
+        allowTools:false,model,locale,example:demoMode&&locale==="fa"?hits[0]?.content:undefined,signal:request.signal,
       })));
       return Response.json({data:{results:results.map((result,i)=>result.status==="fulfilled"?result.value:
-        {model:selected[i],error:result.reason instanceof Failure?result.reason.message:"دریافت پاسخ ممکن نشد."}),hits,sources:hits.map(wikiCitation)}});
+        {model:selected[i],error:translate(locale,result.reason instanceof Failure?result.reason.message:"دریافت پاسخ ممکن نشد.")}),hits,sources:hits.map(wikiCitation)}});
     }
     if (action==="telegram_webhook") {
       await write(action);
@@ -172,5 +180,5 @@ export async function POST(request: Request) {
       return Response.json({data:await broadcastTelegram(message)});
     }
     throw new Failure(404,"عملیات پیدا نشد.");
-  } catch (error) { return failure(error); }
+  } catch (error) { return failure(error,localeOf(request.headers.get(localeHeader))); }
 }

@@ -1,5 +1,8 @@
 "use server";
 
+import { requestLocale } from "@/lib/i18n/server";
+import { pathFor } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import { revalidatePath } from "next/cache";
 import { appOrigin, demoMode, Failure, mayAccess } from "@/lib/store";
 import { docsRead, docsWrite, linkDigest, linkToken, salesRead, salesWrite } from "@/lib/sales/store";
@@ -31,7 +34,8 @@ export async function changeSales(action: string, values: unknown): Promise<Resu
       if (demoMode) return true;
       const {id}=writeSchemas.staff_reset_password.parse(args);
       const day=tehranDay().replaceAll("-","");
-      await deliver("password_reset:"+id+":"+day,{to:[email],subject:"بازیابی رمز ورود MYM",text:"از صفحهٔ ورود گزینهٔ بازیابی رمز را باز کنید. پیوند بازیابی Supabase در همان مرورگر قابل استفاده است.",url:appOrigin+"/login?reset=1"});
+      const locale=await requestLocale();
+      await deliver("password_reset:"+id+":"+day,{locale,to:[email],subject:translate(locale,"بازیابی رمز ورود MYM"),text:translate(locale,"از صفحهٔ ورود گزینهٔ بازیابی رمز را باز کنید. پیوند بازیابی Supabase در همان مرورگر قابل استفاده است."),url:appOrigin+pathFor(locale,"/login?reset=1")});
       return true;
     }
     let data: unknown;

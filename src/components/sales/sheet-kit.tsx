@@ -8,10 +8,11 @@
  * فقط کاغذ و جوهر اینجا مشترک است.
  */
 
+import { useCopy } from "@/components/locale";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { MYM, DOC_THEME as T } from "@/lib/sales/document-brand";
-import { toFa } from "@/lib/sales/document-brand";
+import { direction } from "@/lib/i18n/locale";
 
 export { T };
 
@@ -227,6 +228,7 @@ export function FourPillars({ size = 34 }: { size?: number }) {
 }
 
 export function Letterhead() {
+  const {t}=useCopy();
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20 }}>
@@ -237,12 +239,12 @@ export function Letterhead() {
             <div style={{ fontFamily: HEAD_FONT, fontSize: 22, fontWeight: 700, color: T.pine, lineHeight: 1.2 }}>
               {MYM.brand}
             </div>
-            <div style={{ fontSize: 10, color: T.muted, marginTop: 2 }}>{MYM.tagline}</div>
+            <div style={{ fontSize: 10, color: T.muted, marginTop: 2 }}>{t(MYM.tagline)}</div>
           </div>
         </div>
-        <div style={{ textAlign: "left", fontSize: 9.5, lineHeight: 1.9, color: T.muted }}>
+        <div style={{ textAlign: "end", fontSize: 9.5, lineHeight: 1.9, color: T.muted }}>
           <div>
-            {MYM.name}
+            {t(MYM.name)}
           </div>
           <div>
             <Ltr>{MYM.email}</Ltr>
@@ -261,6 +263,7 @@ export function Letterhead() {
 }
 
 export function SectionHeading({ no, text, label }: { no: number; text: string; label?: string }) {
+  const {formatNumber}=useCopy();
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 6 }}>
       <div
@@ -278,10 +281,10 @@ export function SectionHeading({ no, text, label }: { no: number; text: string; 
           flexShrink: 0,
         }}
       >
-        {toFa(no)}
+        {formatNumber(no)}
       </div>
       <div style={{ fontFamily: HEAD_FONT, fontSize: 15, fontWeight: 700, color: T.pine, overflowWrap: "anywhere" }}>
-        {label ? `${label} ${toFa(no)} — ` : ""}
+        {label ? `${label} ${formatNumber(no)} — ` : ""}
         {text}
       </div>
       <div style={{ flex: 1, height: 1, background: T.line }} />
@@ -302,13 +305,14 @@ export function ListBlock({
   /** شماره‌ی اولین آیتم در کل فهرست، تا فهرستِ ادامه‌دار در صفحه‌ی بعد از ۱ شروع نشود */
   start?: number;
 }) {
+  const {formatNumber}=useCopy();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {items.map((item, i) => (
         <div key={i} data-doc-row style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
           {ordered ? (
             <span style={{ color: T.pine, fontSize: 11.5, fontWeight: 700, minWidth: 20, flexShrink: 0, lineHeight: 2.05 }}>
-              {toFa(start + i + 1)}.
+              {formatNumber(start + i + 1)}.
             </span>
           ) : check ? (
             <span style={{ color: T.pine, fontSize: 12, fontWeight: 700, flexShrink: 0, lineHeight: 2.05 }}>✓</span>
@@ -361,16 +365,17 @@ export function Sheet({
   pageCount: number;
   docNo: string;
 }) {
+  const { t, formatNumber, locale }=useCopy();
   return (
     <div
-      data-doc-page={pageIndex}
+      data-doc-page={pageIndex} lang={locale} dir={direction(locale)}
       style={{
         width: PAGE_W,
         height: PAGE_H,
         background: T.paper,
         color: T.ink,
         fontFamily: BODY_FONT,
-        direction: "rtl",
+        direction: direction(locale),
         position: "relative",
         overflow: "hidden",
         flexShrink: 0,
@@ -382,7 +387,7 @@ export function Sheet({
         style={{
           position: "absolute",
           top: PAD_TOP,
-          right: PAD_X,
+          insetInlineStart: PAD_X,
           width: CONTENT_W,
           display: "flex",
           flexDirection: "column",
@@ -391,15 +396,15 @@ export function Sheet({
       >
         {children}
       </div>
-      <div style={{ position: "absolute", bottom: 24, right: PAD_X, width: CONTENT_W }}>
+      <div style={{ position: "absolute", bottom: 24, insetInlineStart: PAD_X, width: CONTENT_W }}>
         <div style={{ height: 1, background: T.line, marginBottom: 8 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 9, color: T.faint }}>
           <span>
-            صفحه‌ی {toFa(pageIndex + 1)} از {toFa(pageCount)}
+            {t("صفحه‌ی")} {formatNumber(pageIndex + 1)} {t("از")} {formatNumber(pageCount)}
           </span>
           <span style={{ direction: "ltr", letterSpacing: 0.5 }}>{docNo}</span>
           <span>
-            {MYM.brand} — {MYM.tagline}
+            {MYM.brand} — {t(MYM.tagline)}
           </span>
         </div>
       </div>
@@ -458,6 +463,7 @@ export function PaginatedSheets<B extends Paginatable>({
   render: (block: B) => ReactNode;
   onReady?: (pageCount: number) => void;
 }) {
+  const {locale}=useCopy();
   const [pages, setPages] = useState<B[][] | null>(null);
   const pagesRef = useRef<B[][] | null>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -531,7 +537,7 @@ export function PaginatedSheets<B extends Paginatable>({
           left: -20000,
           width: CONTENT_W,
           fontFamily: BODY_FONT,
-          direction: "rtl",
+          direction: direction(locale),
           color: T.ink,
           display: "flex",
           flexDirection: "column",

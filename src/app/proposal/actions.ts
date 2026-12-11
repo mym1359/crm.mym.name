@@ -1,5 +1,7 @@
 "use server";
 
+import { pathFor } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import { z } from "zod";
 import { appOrigin, Failure } from "@/lib/store";
 import { publicDocument } from "@/lib/sales/store";
@@ -21,6 +23,7 @@ export async function respondDocument(kindValue:unknown,tokenValue:unknown,input
     const token=tokenSchema.parse(tokenValue);
     const response=respondSchema.parse(input);
     const doc=await publicDocument(kind,token,"respond",response);
+    const locale=doc.body.locale??"fa";
     let notice:string|undefined;
     if(kind==="proposal"){
       const team=notifyEmail();
@@ -28,8 +31,8 @@ export async function respondDocument(kindValue:unknown,tokenValue:unknown,input
       const to=[...new Set([email,team].filter((a):a is string=>Boolean(a)))];
       if(to.length&&mailAvailable()){
         try {
-          await deliver(`proposal_reply:${doc.id}:${doc.revision}`,{to:[to[0]],bcc:to.slice(1),subject:"رسید پاسخ به "+doc.number,
-            text:`پاسخ ${doc.responder_name} برای پیشنهاد ${doc.number} ثبت شد.`,url:`${appOrigin}/proposal/${token}`});
+          await deliver(`proposal_reply:${doc.id}:${doc.revision}`,{locale,to:[to[0]],bcc:to.slice(1),subject:translate(locale,"رسید پاسخ به")+" "+doc.number,
+            text:translate(locale,"پاسخ {0} برای پیشنهاد {1} ثبت شد.",doc.responder_name??doc.client_name,doc.number),url:appOrigin+pathFor(locale,`/proposal/${token}`)});
         } catch {notice="پاسخ شما ثبت شد. ایمیل رسید ارسال نشد.";}
       }
     }
@@ -46,8 +49,9 @@ export async function sendAcceptedCopy(form:FormData):Promise<Result> {
     const to=[...new Set([doc.client_email,team].filter((a):a is string=>Boolean(a)))];
     if(!to.length)throw new Failure(503,"ایمیل دریافت‌کننده برای این قرارداد تنظیم نشده است. نسخهٔ PDF را دانلود کنید.");
     const attachment=await pdfAttachment(form.get("pdf"),doc.number);
-    await deliver(`contract_copy:${doc.id}:${doc.revision}`,{to:[to[0]],bcc:to.slice(1),subject:"نسخهٔ تأییدشدهٔ "+doc.number,
-      text:`قرارداد ${doc.number} با نام ${doc.responder_name} در زمان ${doc.responded_at} ثبت شد. PDF در پیوست است.`,url:`${appOrigin}/contract/${token}`,attachment});
+    const locale=doc.body.locale??"fa";
+    await deliver(`contract_copy:${doc.id}:${doc.revision}`,{locale,to:[to[0]],bcc:to.slice(1),subject:translate(locale,"نسخهٔ تأییدشدهٔ")+" "+doc.number,
+      text:translate(locale,"قرارداد {0} با نام {1} در زمان {2} ثبت شد. PDF در پیوست است.",doc.number,doc.responder_name??doc.client_name,doc.responded_at),url:appOrigin+pathFor(locale,`/contract/${token}`),attachment});
     return true;
   });
 }

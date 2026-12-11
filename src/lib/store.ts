@@ -2,6 +2,8 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { type Locale } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import type { Role, Settings, Prompt } from "@/lib/domain";
 
 export const demoMode = process.env.MYM_CRM_DEMO === "true" && !process.env.VERCEL && process.env.NODE_ENV !== "production";
@@ -12,15 +14,16 @@ export class Failure extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-export function failure(error: unknown) {
-  if (error instanceof Failure) return Response.json({ error: error.message }, { status: error.status });
+export function failure(error: unknown,locale:Locale="fa") {
+  const reply=(status:number,key:string)=>Response.json({error:translate(locale,key)},{status});
+  if (error instanceof Failure) return reply(error.status,error.message);
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
-  if (code === "42501") return Response.json({ error: "دسترسی لازم را ندارید." }, { status: 403 });
-  if (code === "40001") return Response.json({ error: "این رکورد تغییر کرده است. صفحه را تازه‌سازی کنید." }, { status: 409 });
-  if (code === "P0002") return Response.json({ error: "رکورد یا حساب تأییدشده پیدا نشد." }, { status: 404 });
-  if (code.startsWith("22") || code.startsWith("23")) return Response.json({ error: "مقادیر فرم معتبر نیستند." }, { status: 400 });
+  if (code === "42501") return reply(403,"دسترسی لازم را ندارید.");
+  if (code === "40001") return reply(409,"این رکورد تغییر کرده است. صفحه را تازه‌سازی کنید.");
+  if (code === "P0002") return reply(404,"رکورد یا حساب تأییدشده پیدا نشد.");
+  if (code.startsWith("22") || code.startsWith("23")) return reply(400,"مقادیر فرم معتبر نیستند.");
   console.error("MYM CRM request failed", code || (error instanceof Error ? error.name : "UnknownError"));
-  return Response.json({ error: "انجام عملیات ممکن نشد. دوباره تلاش کنید." }, { status: 500 });
+  return reply(500,"انجام عملیات ممکن نشد. دوباره تلاش کنید.");
 }
 
 export async function jsonBody(request: Request, max = 800_000): Promise<unknown> {

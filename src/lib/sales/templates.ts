@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import type { ContractBody, Option, ProposalBody } from "./types";
 
 export const services = {
@@ -8,60 +10,64 @@ export const services = {
   sales: {label:"فروش و توسعهٔ بازار",steps:"ابتدا مراحل فروش و داده‌های موردنیاز را روشن می‌کنیم. سپس بخش مشتری و اقدام پیگیری را برای آزمایش در یک گروه کوچک انتخاب می‌کنیم.",output:"قیف فروش، تعریف بخش مشتریان و برنامهٔ پیگیری"},
 } as const;
 
-export const option = (index:number):Option=>({
-  id:"package-"+(index+1),name:["ارزیابی و طراحی","طراحی و اجرای آزمایشی","همراهی در اجرا"][index],
-  price:0,features:[],durationNote:"با توافق طرفین",paymentNote:"طبق برنامهٔ پرداخت مورد توافق",
+export const option = (index:number,locale:Locale="fa"):Option=>({
+  id:"package-"+(index+1),name:translate(locale,["ارزیابی و طراحی","طراحی و اجرای آزمایشی","همراهی در اجرا"][index]),
+  price:0,features:[],durationNote:translate(locale,"با توافق طرفین"),paymentNote:translate(locale,"طبق برنامهٔ پرداخت مورد توافق"),
 });
-export function proposalTemplate(key?:string): ProposalBody {
-  const service=services[key as keyof typeof services];
-  const options=[option(0),option(1)];
+export function proposalTemplate(key?:string,locale:Locale="fa"): ProposalBody {
+  const t=(value:string,...values:string[])=>translate(locale,value,...values);
+  const preset=services[key as keyof typeof services];
+  const service=preset ? {label:t(preset.label),steps:t(preset.steps),output:t(preset.output)} : undefined;
+  const options=[option(0,locale),option(1,locale)];
   if (service) {
-    options[0].features=["جلسهٔ شناخت و مرور وضع موجود","تعیین معیار موفقیت و طرح اجرا"];
-    options[1].features=[...options[0].features,"اجرای آزمایشی در دامنهٔ توافق‌شده","جلسهٔ مرور و تحویل مستندات"];
-    options[0].durationNote="حدود دو هفته، پس از شروع همکاری";
-    options[1].durationNote="حدود چهار هفته، پس از شروع همکاری";
+    options[0].features=[t("جلسهٔ شناخت و مرور وضع موجود"),t("تعیین معیار موفقیت و طرح اجرا")];
+    options[1].features=[...options[0].features,t("اجرای آزمایشی در دامنهٔ توافق‌شده"),t("جلسهٔ مرور و تحویل مستندات")];
+    options[0].durationNote=t("حدود دو هفته، پس از شروع همکاری");
+    options[1].durationNote=t("حدود چهار هفته، پس از شروع همکاری");
   }
   return {
-    service:service?.label||"",
-    intro:service?`برای ${service.label} یک مسئلهٔ قابل‌اندازه‌گیری انتخاب می‌کنیم و مسیر اجرا را با شما بررسی می‌کنیم.`:"",
-    situation:service?"در جلسهٔ شناخت، وضعیت فعلی، چالش‌ها و داده‌های موجود را با شما مشخص می‌کنیم. معیار موفقیت و اولویت قبل از آغاز ثبت می‌شود.":"",
+    locale,service:service?.label||"",
+    intro:service?t("برای {0} یک مسئلهٔ قابل‌اندازه‌گیری انتخاب می‌کنیم و مسیر اجرا را با شما بررسی می‌کنیم.", service.label):"",
+    situation:service?t("در جلسهٔ شناخت، وضعیت فعلی، چالش‌ها و داده‌های موجود را با شما مشخص می‌کنیم. معیار موفقیت و اولویت قبل از آغاز ثبت می‌شود."):"",
     strategy:service?service.steps:"",
-    goals:service?"معیار موفقیت را با شما مشخص می‌کنیم. خط مبنا قبل از اجرا ثبت می‌شود و در بازبینی پایلوت با نتیجه مقایسه می‌شود.":"",
+    goals:service?t("معیار موفقیت را با شما مشخص می‌کنیم. خط مبنا قبل از اجرا ثبت می‌شود و در بازبینی پایلوت با نتیجه مقایسه می‌شود."):"",
     phases:service?[
-      {title:"شناخت و طراحی",description:service.steps,duration:"هفتهٔ ۱ تا ۲"},
-      {title:"آزمون و بازبینی",description:"آزمایش در دامنهٔ مصوب اجرا می‌شود و گزارش یادگیری را با شما مرور می‌کنیم.",duration:"هفتهٔ ۳ تا ۴ در بستهٔ آزمایشی"},
+      {title:t("شناخت و طراحی"),description:service.steps,duration:t("هفتهٔ ۱ تا ۲")},
+      {title:t("آزمون و بازبینی"),description:t("آزمایش در دامنهٔ مصوب اجرا می‌شود و گزارش یادگیری را با شما مرور می‌کنیم."),duration:t("هفتهٔ ۳ تا ۴ در بستهٔ آزمایشی")},
     ]:[],
-    methodology:service?"استراتژی برای هدف، ساختار برای مسئولیت‌ها، بازار برای نیاز مشتری و اجرا برای آزمون و اندازه‌گیری.":"",
-    assumptions:service?"به داده‌های توافق‌شده و حضور نمایندهٔ شما در جلسه‌های بازبینی نیاز داریم.":"",
-    exclusions:service?"خرید اشتراک، پیاده‌سازی خارج از دامنه و پشتیبانی بلندمدت به توافق جداگانه نیاز دارند.":"",
-    whyMym:service?"محمد مقدم تجربهٔ طراحی، آزمون و سنجش سامانه‌های هوشمند را در مسیر اجرا همراه شما به کار می‌گیرد.":"",
-    terms:service?"مبلغ و زمان هر بسته پس از تعیین دامنه تکمیل می‌شود. تعهد همکاری به فعالیت‌ها و خروجی‌های توافق‌شده مربوط است.":"",
+    methodology:service?t("استراتژی برای هدف، ساختار برای مسئولیت‌ها، بازار برای نیاز مشتری و اجرا برای آزمون و اندازه‌گیری."):"",
+    assumptions:service?t("به داده‌های توافق‌شده و حضور نمایندهٔ شما در جلسه‌های بازبینی نیاز داریم."):"",
+    exclusions:service?t("خرید اشتراک، پیاده‌سازی خارج از دامنه و پشتیبانی بلندمدت به توافق جداگانه نیاز دارند."):"",
+    whyMym:service?t("محمد مقدم تجربهٔ طراحی، آزمون و سنجش سامانه‌های هوشمند را در مسیر اجرا همراه شما به کار می‌گیرد."):"",
+    terms:service?t("مبلغ و زمان هر بسته پس از تعیین دامنه تکمیل می‌شود. تعهد همکاری به فعالیت‌ها و خروجی‌های توافق‌شده مربوط است."):"",
 
-    deliverables:service?[service.output,"مستند تصمیم‌ها و قدم بعدی"]:[],
+    deliverables:service?[service.output,t("مستند تصمیم‌ها و قدم بعدی")]:[],
     options,recommendation:service?options[1].id:"",
-    nextSteps:service?"بستهٔ مناسب را انتخاب کنید. در جلسهٔ بعد، دامنه، زمان‌بندی و مسئول هر مرحله را نهایی می‌کنیم.":"",
+    nextSteps:service?t("بستهٔ مناسب را انتخاب کنید. در جلسهٔ بعد، دامنه، زمان‌بندی و مسئول هر مرحله را نهایی می‌کنیم."):"",
     notes:"",
   };
 }
 
-export function contractTemplate(proposal?:ProposalBody):ContractBody {
+export function contractTemplate(proposal?:ProposalBody,locale:Locale=proposal?.locale??"fa"):ContractBody {
+  const t=(value:string)=>translate(locale,value);
   return {
-    amount_toman:0,duration_label:"با توافق طرفین",payment_terms:"طبق برنامهٔ پرداخت توافق‌شده",subject:proposal?.service||"مشاورهٔ هوش مصنوعی کاربردی",
+    locale,
+    amount_toman:0,duration_label:t("با توافق طرفین"),payment_terms:t("طبق برنامهٔ پرداخت توافق‌شده"),subject:proposal?.service||t("مشاورهٔ هوش مصنوعی کاربردی"),
     signing_city:"",start_date:"",
     clauses:[
-      ["طرفین","این قرارداد میان محمد مقدم، مشاور مستقل با برند MYM، و {{client}} به‌عنوان کارفرما منعقد می‌شود. اطلاعات تکمیلی طرفین در صدر سند درج شده است."],
-      ["موضوع","موضوع همکاری {{subject}} است. چهار رکن کار عبارت‌اند از استراتژی برای هدف، ساختار برای مسئولیت‌ها، بازار برای نیاز مشتری و اجرا برای آزمون و سنجش."],
-      ["شرح خدمات و مراحل",proposal?.phases?.length?proposal.phases.map(p=>`- ${p.title} (${p.duration}) · ${p.description}`).join("\n"):proposal?.strategy||"پس از جلسهٔ شناخت، دامنه و معیار موفقیت مشخص می‌شود. سپس کار در مراحل طراحی، اجرا و بازبینی در محدودهٔ توافق‌شده پیش می‌رود."],
-      ["خروجی‌ها",proposal?.deliverables.length?proposal.deliverables.map(item=>"- "+item).join("\n"):"خروجی‌ها طبق شرح خدمات مصوب تحویل و در جلسهٔ بازبینی بررسی می‌شوند."],
-      ["مدت","مدت همکاری {{duration}} است. تاریخ شروع {{start_date}}."],
-      ["مبلغ و شرایط پرداخت","مبلغ کل {{amount}}، به حروف {{amount_words}} است. شرایط پرداخت {{payment}}."],
-      ["تعهدات مشاور","مشاور فعالیت‌ها و خروجی‌های توافق‌شده را با مراقبت حرفه‌ای انجام می‌دهد و وضعیت کار را گزارش می‌کند. تعهد مشاور ناظر به انجام فعالیت‌هاست و نتیجهٔ تجاری تضمین نمی‌شود."],
-      ["تعهدات کارفرما","کارفرما نمایندهٔ مسئول را معرفی می‌کند، داده و دسترسی توافق‌شده را به‌موقع فراهم می‌کند، خروجی‌ها را بازبینی می‌کند و پرداخت‌ها را طبق توافق انجام می‌دهد."],
-      ["موارد خارج از دامنه",proposal?.exclusions||proposal?.notes||"تغییر دامنه، خرید اشتراک یا زیرساخت و پشتیبانی پس از تحویل، به توافق جداگانه نیاز دارد."],
-      ["محرمانگی و مالکیت خروجی‌ها","هر طرف اطلاعات محرمانهٔ طرف دیگر را فقط برای اجرای قرارداد استفاده می‌کند. شرایط استفاده از خروجی اختصاصی طبق توافق طرفین است و حقوق ابزارها و دانش پیشین برای دارندهٔ آن‌ها محفوظ است."],
-      ["فسخ","در صورت نقض تعهد اساسی، طرف زیان‌دیده موضوع را کتبی اعلام می‌کند. در صورت رفع‌نشدن در مهلت مورد توافق، فسخ و تسویهٔ کار انجام‌شده طبق توافق قابل اقدام است."],
-      ["حل اختلاف","طرفین ابتدا برای حل اختلاف از طریق مذاکره اقدام می‌کنند. در صورت بی‌نتیجه ماندن مذاکره، رسیدگی مطابق توافق مکتوب و مقررات حاکم انجام می‌شود."],
-      ["نسخ و تأیید آنلاین","متن نهایی با شماره و نسخهٔ یکتا ثبت می‌شود. تأیید آنلاین با نام و زمان ثبت‌شده به این نسخه تعلق دارد و نسخهٔ تأییدشده برای طرفین قابل دریافت است."],
+      [t("طرفین"),t("این قرارداد میان محمد مقدم، مشاور مستقل با برند MYM، و {{client}} به‌عنوان کارفرما منعقد می‌شود. اطلاعات تکمیلی طرفین در صدر سند درج شده است.")],
+      [t("موضوع"),t("موضوع همکاری {{subject}} است. چهار رکن کار عبارت‌اند از استراتژی برای هدف، ساختار برای مسئولیت‌ها، بازار برای نیاز مشتری و اجرا برای آزمون و سنجش.")],
+      [t("شرح خدمات و مراحل"),proposal?.phases?.length?proposal.phases.map(p=>`- ${p.title} (${p.duration}) · ${p.description}`).join("\n"):proposal?.strategy||t("پس از جلسهٔ شناخت، دامنه و معیار موفقیت مشخص می‌شود. سپس کار در مراحل طراحی، اجرا و بازبینی در محدودهٔ توافق‌شده پیش می‌رود.")],
+      [t("خروجی‌ها"),proposal?.deliverables.length?proposal.deliverables.map(item=>"- "+item).join("\n"):t("خروجی‌ها طبق شرح خدمات مصوب تحویل و در جلسهٔ بازبینی بررسی می‌شوند.")],
+      [t("مدت"),t("مدت همکاری {{duration}} است. تاریخ شروع {{start_date}}.")],
+      [t("مبلغ و شرایط پرداخت"),t("مبلغ کل {{amount}}، به حروف {{amount_words}} است. شرایط پرداخت {{payment}}.")],
+      [t("تعهدات مشاور"),t("مشاور فعالیت‌ها و خروجی‌های توافق‌شده را با مراقبت حرفه‌ای انجام می‌دهد و وضعیت کار را گزارش می‌کند. تعهد مشاور ناظر به انجام فعالیت‌هاست و نتیجهٔ تجاری تضمین نمی‌شود.")],
+      [t("تعهدات کارفرما"),t("کارفرما نمایندهٔ مسئول را معرفی می‌کند، داده و دسترسی توافق‌شده را به‌موقع فراهم می‌کند، خروجی‌ها را بازبینی می‌کند و پرداخت‌ها را طبق توافق انجام می‌دهد.")],
+      [t("موارد خارج از دامنه"),proposal?.exclusions||proposal?.notes||t("تغییر دامنه، خرید اشتراک یا زیرساخت و پشتیبانی پس از تحویل، به توافق جداگانه نیاز دارد.")],
+      [t("محرمانگی و مالکیت خروجی‌ها"),t("هر طرف اطلاعات محرمانهٔ طرف دیگر را فقط برای اجرای قرارداد استفاده می‌کند. شرایط استفاده از خروجی اختصاصی طبق توافق طرفین است و حقوق ابزارها و دانش پیشین برای دارندهٔ آن‌ها محفوظ است.")],
+      [t("فسخ"),t("در صورت نقض تعهد اساسی، طرف زیان‌دیده موضوع را کتبی اعلام می‌کند. در صورت رفع‌نشدن در مهلت مورد توافق، فسخ و تسویهٔ کار انجام‌شده طبق توافق قابل اقدام است.")],
+      [t("حل اختلاف"),t("طرفین ابتدا برای حل اختلاف از طریق مذاکره اقدام می‌کنند. در صورت بی‌نتیجه ماندن مذاکره، رسیدگی مطابق توافق مکتوب و مقررات حاکم انجام می‌شود.")],
+      [t("نسخ و تأیید آنلاین"),t("متن نهایی با شماره و نسخهٔ یکتا ثبت می‌شود. تأیید آنلاین با نام و زمان ثبت‌شده به این نسخه تعلق دارد و نسخهٔ تأییدشده برای طرفین قابل دریافت است.")],
     ].map(([heading,body])=>`## ${heading}\n${body}`).join("\n\n"),
   };
 }
@@ -70,7 +76,26 @@ const ones=["","یک","دو","سه","چهار","پنج","شش","هفت","هشت"
 const tens=["","","بیست","سی","چهل","پنجاه","شصت","هفتاد","هشتاد","نود"];
 const hundreds=["","صد","دویست","سیصد","چهارصد","پانصد","ششصد","هفتصد","هشتصد","نهصد"];
 const thousandGroups=["","هزار","میلیون","میلیارد","هزار میلیارد"];
-export function tomanWords(number:number) {
+const englishUnits=["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+const englishTens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+const englishGroups=["","thousand","million","billion","trillion","quadrillion"];
+
+function englishToman(number:number) {
+  if(!number)return "zero toman";
+  const parts:string[]=[];
+  for(let i=0;number>0;i++,number=Math.floor(number/1000)){
+    const group=number%1000;
+    if(!group)continue;
+    const hundred=Math.floor(group/100);
+    const tail=group%100;
+    const digits=tail<20?englishUnits[tail]:[englishTens[Math.floor(tail/10)],englishUnits[tail%10]].filter(Boolean).join("-");
+    parts.unshift([hundred&&englishUnits[hundred]+" hundred",digits,englishGroups[i]].filter(Boolean).join(" "));
+  }
+  return parts.join(" ")+" toman";
+}
+
+export function tomanWords(number:number,locale:Locale="fa") {
+  if(locale==="en")return englishToman(number);
   if(!number)return "صفر تومان";
   const groups:string[]=[];
   for(let i=0;number>0;i++,number=Math.floor(number/1000)){

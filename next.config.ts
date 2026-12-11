@@ -19,9 +19,13 @@ const config: NextConfig = {
     return [
       { source: "/:path*", headers: common },
       { source: "/admin/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/en/admin/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       { source: "/:kind(proposal|contract)/:token", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/en/:kind(proposal|contract)/:token", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Cache-Control", value: "private, no-store" }] },
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/en/api/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       { source: "/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/en/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     ];
   },
 };

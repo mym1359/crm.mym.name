@@ -70,6 +70,7 @@ export const widgetSchema = z.object({
   origins: z.array(httpsOrigin).max(30),
   color: z.string().regex(/^#[0-9a-f]{6}$/i), position: z.enum(["left","right"]),
   greeting: text(240), questions: z.array(text(180)).max(8),
+  greeting_en: text(240).optional(), questions_en: z.array(text(180)).max(8).optional(),
 });
 export const telegramSchema = z.object({ greeting: text(240), questions: z.array(text(180)).max(5) });
 export const leadSchema = z.object({

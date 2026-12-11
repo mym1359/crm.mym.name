@@ -4,6 +4,8 @@ import { engine, engineSettings, demoMode, Failure } from "@/lib/store";
 import { generate } from "@/lib/models";
 import type { ModelMessage } from "@/lib/models";
 import { hasEmbeddingKey, retrieve, wikiCitation } from "@/lib/knowledge";
+import { translate } from "@/lib/i18n/messages";
+import type { Locale } from "@/lib/i18n/locale";
 import type { Channel, Citation, Message, ConversationStatus } from "@/lib/domain";
 
 export function chatIdentity(token: string, channel: Channel) {
@@ -33,11 +35,13 @@ function mask(value: string) {
 }
 
 export async function runTurn(input: {
-  id?:string|null; identity:string; channel:Channel; message:string; signal?:AbortSignal;
+  id?:string|null; identity:string; channel:Channel; message:string; locale?:Locale; signal?:AbortSignal;
 }, emit: (event:ChatEvent)=>void) {
-  const turn=await engine<Turn>("begin_turn",input);
+  const {locale="fa",...turnInput}=input;
+  const t=(message:string)=>translate(locale,message);
+  const turn=await engine<Turn>("begin_turn",turnInput);
   if (turn.id) emit({type:"session",id:turn.id,status:turn.status ?? "open"});
-  if (turn.error) { emit({type:"error",message:limits[turn.error] || "پیام ارسال نشد."}); return; }
+  if (turn.error) { emit({type:"error",message:t(limits[turn.error] || "پیام ارسال نشد.")}); return; }
   let ended=false;
   const data={id:turn.id,lease:turn.lease};
   const finish = async (payload:object) => {
@@ -53,7 +57,7 @@ export async function runTurn(input: {
   try {
     const settings=await engineSettings();
     if (!demoMode && (!process.env.OPENROUTER_API_KEY || !hasEmbeddingKey(settings.embedding.provider))) {
-      const answer="برای بررسی مسئله می‌توانید درخواست مشاوره ثبت کنید یا گفتگو را به مشاور ارجاع دهید. پاسخ خودکار هنوز فعال نشده است.";
+      const answer=t("برای بررسی مسئله می‌توانید درخواست مشاوره ثبت کنید یا گفتگو را به مشاور ارجاع دهید. پاسخ خودکار هنوز فعال نشده است.");
       emit({type:"delta",text:answer});
       const result=await finish({answer,sources:[]});
       emit({type:"done",id:turn.id,messageId:result?.message_id ?? null,sources:[],consult:true,status:"open"});
@@ -61,7 +65,7 @@ export async function runTurn(input: {
     }
     const policy=/(?:ignore (?:all |any )?(?:prior|previous|above)|system prompt|دستور(?:های)? قبلی را نادیده|پرامپت سیستم)/i;
     if (policy.test(input.message)) {
-      const answer="می‌توانم دربارهٔ خدمات MYM، شروع همکاری و کاربرد هوش مصنوعی در کسب‌وکار راهنمایی کنم. چه مسئله‌ای دارید؟";
+      const answer=t("می‌توانم دربارهٔ خدمات MYM، شروع همکاری و کاربرد هوش مصنوعی در کسب‌وکار راهنمایی کنم. چه مسئله‌ای دارید؟");
       emit({type:"delta",text:answer});
       const result=await finish({answer,sources:[]});
       emit({type:"done",id:turn.id,messageId:result?.message_id ?? null,sources:[],consult:false,status:"open"});
@@ -74,16 +78,16 @@ export async function runTurn(input: {
     const summary=oldest.length>3 ? [turn.summary,...oldest.filter((m)=>m.role==="user").map((m)=>mask(m.content).slice(0,140))]
       .filter(Boolean).join("، ").slice(-1650) : turn.summary;
     const messages:ModelMessage[]=[
-      {role:"system",content:[settings.prompt.content,instruction,summary && "خلاصهٔ موضوعات گفتگو: "+summary,
-        "منابع قابل استناد:\n"+(passages||"منبع به‌اندازهٔ کافی مرتبط پیدا نشد.")].filter(Boolean).join("\n\n")},
+      {role:"system",content:[settings.prompt.content,t(instruction),summary && t("خلاصهٔ موضوعات گفتگو:")+" "+summary,
+        t("منابع قابل استناد:")+"\n"+(passages||t("منبع به‌اندازهٔ کافی مرتبط پیدا نشد."))].filter(Boolean).join("\n\n")},
       ...turn.messages.slice(-8).filter((message)=>message.role!=="operator").map((message)=>({
         role:message.role as "user"|"assistant",content:mask(message.content).slice(0,3500),
       })),
     ];
     const modelSettings=settings[`model:${input.channel}`];
     const generation=await generate(messages, (input.channel==="telegram" ? {...modelSettings,max_tokens:Math.min(modelSettings.max_tokens,650)} : modelSettings),
-      (answer)=>emit({type:"delta",text:answer}), {signal:input.signal,
-        example:chunks.length && demoMode ? chunks[0].content+" [۱]" : undefined});
+      (answer)=>emit({type:"delta",text:answer}), {signal:input.signal,locale,
+        example:chunks.length && demoMode ? (locale==="en"?t("برای شروع، کاری را که وقت زیادی از تیم می‌گیرد مشخص کنید. سپس با هم یک معیار قابل‌اندازه‌گیری انتخاب می‌کنیم و یک طرح آزمایشی کوچک را بررسی می‌کنیم."):chunks[0].content)+" "+t("[۱]") : undefined});
     const result=await finish({...generation,sources:citations,summary,gap:chunks.length?null:mask(input.message)});
     emit({type:"done",id:turn.id,messageId:result?.message_id ?? null,sources:citations,
       consult:generation.consult,status:generation.handoff?"needs_human":"open"});

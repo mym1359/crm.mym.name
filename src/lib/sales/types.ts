@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/locale";
+
 export type Company = { id: string; name: string; industry: string; website: string; city: string; size_label: string; notes: string; contacts: number; deals: number };
 export type Contact = { id: string; company_id: string | null; full_name: string; company: string | null; email: string | null; phone: string; source: string; position: string; notes: string };
 export type Stage = { key: string; label_fa: string; position: number; is_lost: boolean; is_won: boolean };
@@ -11,13 +13,13 @@ export type Report = { leads: number; converted: number; withDeal: number; withM
 export type DocumentKind = "proposal" | "contract";
 export type Option = { id: string; name: string; price: number; features: string[]; durationNote: string; paymentNote: string };
 export type ProposalBody = {
-  service: string; intro: string; situation: string; strategy: string; deliverables: string[];
+  locale?: Locale; service: string; intro: string; situation: string; strategy: string; deliverables: string[];
   options: Option[]; recommendation: string; nextSteps: string; notes: string;
   goals?: string; phases?: {title:string;description:string;duration:string}[]; methodology?: string;
   assumptions?: string; exclusions?: string; whyMym?: string; terms?: string;
 };
-export type ContractBody = { amount_toman: number; duration_label: string; payment_terms: string; subject: string; clauses: string; signing_city: string; start_date?: string };
-export type SalesDocument = { id: string; kind: DocumentKind; number: string; title: string; client_name: string; client_email?: string | null; client_company: string; client_phone?: string; contact_id?: string | null; deal_id?: string | null; body: ProposalBody | ContractBody; valid_until?: string | null; draft_version: number; released_version?: number; status: string; revision: number; view_count: number; sent_at?: string | null; responded_at?: string | null; responder_ip?: string | null; responder_name?: string | null; selected_option?: string | null; snapshot?: PublicDocument; comments?: Comment[]; contract_id?: string | null; updated_at: string; accepted_copy_sent_at?: string | null };
+export type ContractBody = { locale?: Locale; amount_toman: number; duration_label: string; payment_terms: string; subject: string; clauses: string; signing_city: string; start_date?: string };
+export type SalesDocument = { id: string; kind: DocumentKind; number: string; title: string; client_name: string; client_email?: string | null; client_company: string; client_phone?: string; contact_id?: string | null; deal_id?: string | null; proposal_id?: string | null; body: ProposalBody | ContractBody; valid_until?: string | null; draft_version: number; released_version?: number; status: string; revision: number; view_count: number; sent_at?: string | null; responded_at?: string | null; responder_ip?: string | null; responder_name?: string | null; selected_option?: string | null; snapshot?: PublicDocument; comments?: Comment[]; contract_id?: string | null; updated_at: string; accepted_copy_sent_at?: string | null };
 export type Comment = {id:string;author:string;body:string;created_at:string;revision?:number};
 export type PublicDocument = Omit<SalesDocument, "draft_version" | "view_count" | "updated_at"> & { expired: boolean; copy_sent: boolean };
 export type CampaignEmail = { id: string; revision: number; to_name: string; to_email: string; subject: string | null; body_text: string | null; status: string; context: Record<string,unknown>; error?: string | null };

@@ -1,3 +1,5 @@
+import { localeHeader, localeOf } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import { z } from "zod";
 import { chatIdentity, runTurn } from "@/lib/chat";
 import { leadSchema, text, uuid } from "@/lib/domain";
@@ -13,6 +15,7 @@ const actionSchema=z.object({
   comment:z.string().trim().max(600).optional(),
 });
 export async function POST(request: Request) {
+  const locale=localeOf(request.headers.get(localeHeader));
   try {
     sameOrigin(request);
     const parsed=actionSchema.safeParse(await jsonBody(request,24_000));
@@ -35,9 +38,9 @@ export async function POST(request: Request) {
           const emit=(event:ChatEvent)=>{
             if (!signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event)+"\n"));
           };
-          try { await runTurn({...args,message,signal},emit); }
+          try { await runTurn({...args,message,signal,locale},emit); }
           catch (error) {
-            emit({type:"error",message:error instanceof Failure?error.message:"آماده‌سازی پاسخ ممکن نشد. دوباره تلاش کنید یا درخواست مشاوره ثبت کنید."});
+            emit({type:"error",message:translate(locale,error instanceof Failure?error.message:"آماده‌سازی پاسخ ممکن نشد. دوباره تلاش کنید یا درخواست مشاوره ثبت کنید.")});
           } finally {
             if (!abort.signal.aborted) controller.close();
           }
@@ -58,5 +61,5 @@ export async function POST(request: Request) {
     }
     if (input.action==="history" && !input.id) throw new Failure(400,"گفتگو مشخص نیست.");
     return Response.json({data:await engine(input.action,args)});
-  } catch (error) { return failure(error); }
+  } catch (error) { return failure(error,locale); }
 }

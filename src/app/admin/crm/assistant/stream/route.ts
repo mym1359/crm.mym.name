@@ -1,3 +1,5 @@
+import { localeHeader, localeOf } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
 import { z } from "zod";
 import { generate, planReads, type ModelMessage, type ReadTool } from "@/lib/models";
 import { demoMode, failure, Failure, jsonBody, mayAccess, read, sameOrigin } from "@/lib/store";
@@ -29,6 +31,8 @@ async function lookupTool(name:string,args:unknown) {
 }
 
 export async function POST(request:Request) {
+  const locale=localeOf(request.headers.get(localeHeader));
+  const t=(message:string,...values:number[])=>translate(locale,message,...values);
   try {
     sameOrigin(request);
     await mayAccess(["owner","admin"]);
@@ -37,12 +41,12 @@ export async function POST(request:Request) {
     const {question,history}=parsed.data;
     const config=await aiConfig();
     const signal=AbortSignal.any([request.signal,AbortSignal.timeout(53_000)]);
-    const messages:ModelMessage[]=[{role:"system",content:"برای پاسخ به پرسش تازهٔ مدیر CRM فقط ابزارهای خواندنی مرتبط را انتخاب کن. q را کوتاه و بدون نشانی تماس بگذار."},...(history||[]),{role:"user",content:question}];
-    const calls=demoMode?[{function:{name:"crm_stats",arguments:"{}"}}]:await planReads(messages,config,tools,signal);
+    const messages:ModelMessage[]=[{role:"system",content:t("برای پاسخ به پرسش تازهٔ مدیر CRM فقط ابزارهای خواندنی مرتبط را انتخاب کن. q را کوتاه و بدون نشانی تماس بگذار.")},...(history||[]),{role:"user",content:question}];
+    const calls=demoMode?[{function:{name:"crm_stats",arguments:"{}"}}]:await planReads(messages,config,tools.map(tool=>({...tool,function:{...tool.function,description:t(tool.function.description)}})),signal);
     const records=await Promise.all(calls.map(async call=>{
       const name=call.function?.name||"";
       try {return {tool:name,result:await lookupTool(name,JSON.parse(call.function?.arguments||"{}"))};}
-      catch {return {tool:name,error:"پرس‌وجو در دسترس نبود"};}
+      catch {return {tool:name,error:t("پرس‌وجو در دسترس نبود")};}
     }));
     if(!records.some(r=>"result" in r))throw new Failure(502,"دادهٔ معتبری برای پاسخ پیدا نشد.");
     await saveInsight("ai_assistant");
@@ -50,13 +54,13 @@ export async function POST(request:Request) {
     const body=new ReadableStream<Uint8Array>({async start(controller){
       try {
         const report=records[0].result as Report|undefined;
-        await generate(aiInstructions("فقط بر اساس نتایج ابزارها به سؤال جواب بده. برای شمارش کلی از گزارش استفاده کن. دادهٔ ناکافی را روشن بیان کن.",{question,records}),config,
+        await generate(aiInstructions(t("فقط بر اساس نتایج ابزارها به سؤال جواب بده. برای شمارش کلی از گزارش استفاده کن. دادهٔ ناکافی را روشن بیان کن."),{question,records},locale),config,
           part=>controller.enqueue(encoder.encode(JSON.stringify({part})+"\n")),
-          {allowTools:false,signal,example:`در داده‌های آزمایشی ${report?.leads||0} درخواست و ${report?.converted||0} درخواست تبدیل‌شده ثبت شده است. جزئیات را در بخش گزارش‌ها می‌بینید.`});
+          {allowTools:false,signal,example:t("در داده‌های آزمایشی {0} درخواست و {1} درخواست تبدیل‌شده ثبت شده است. جزئیات را در بخش گزارش‌ها می‌بینید.",report?.leads||0,report?.converted||0)});
       } catch {
-        if(!request.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify({error:"پاسخ مدل کامل نشد. دوباره تلاش کنید."})+"\n"));
+        if(!request.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify({error:t("پاسخ مدل کامل نشد. دوباره تلاش کنید.")})+"\n"));
       } finally {controller.close();}
     }});
     return new Response(body,{headers:{"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
-  } catch(error) {return failure(error);}
+  } catch(error) {return failure(error,locale);}
 }
