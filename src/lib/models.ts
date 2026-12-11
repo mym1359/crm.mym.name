@@ -157,3 +157,41 @@ export async function generate(messages: ModelMessage[], config: ModelConfig, de
   }
   throw new Failure(502,"مدل پاسخ نداد. دوباره تلاش کنید یا درخواست مشاوره را ثبت کنید.");
 }
+
+export type ReadTool = { type: "function"; function: { name: string; description: string; parameters: object } };
+export type ToolCall = { function?: { name?: string; arguments?: string } };
+
+export async function planReads(messages: ModelMessage[], config: ModelConfig, tools: ReadTool[], parent: AbortSignal): Promise<ToolCall[]> {
+  const key=process.env.OPENROUTER_API_KEY;
+  if (!key) throw new Failure(503,"اتصال مدل زبانی هنوز تنظیم نشده است.");
+  const available=await catalog();
+  const maxTokens=2200;
+  for (const id of new Set([scheduledModel(config),config.fallback_model])) {
+    const model=available.find(m=>m.id===id&&m.supported_parameters?.includes("tools"));
+    if(!model || parent.aborted) continue;
+    const prompt=Number(model.pricing.prompt);
+    const completion=Number(model.pricing.completion);
+    const requestCost=Number(model.pricing.request??0);
+    if (![prompt,completion,requestCost].every(n=>Number.isFinite(n)&&n>=0)) continue;
+    const amount=prompt*(Buffer.byteLength(JSON.stringify({messages,tools}))+1500)+completion*maxTokens+requestCost;
+    const reservation=await engine<string|null>("reserve",{amount});
+    if(!reservation) throw new Failure(429,"سقف هزینهٔ امروز مدل تکمیل شده است.");
+    let cost=0, tokens_in=0, tokens_out=0;
+    try {
+      const response=await fetch(openRouter+"/chat/completions",{method:"POST",cache:"no-store",
+        signal:AbortSignal.any([parent,AbortSignal.timeout(17_000)]),
+        headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","X-Title":"MYM CRM"},
+        body:JSON.stringify({model:id,messages,tools,tool_choice:"required",max_tokens:maxTokens,temperature:0.1,stream:false}),
+      });
+      if(!response.ok) continue;
+      cost=amount;
+      const data=await response.json() as {choices?:{message?:{tool_calls?:ToolCall[]}}[];usage?:{prompt_tokens?:number;completion_tokens?:number;cost?:number}};
+      tokens_in=data.usage?.prompt_tokens??0;tokens_out=data.usage?.completion_tokens??0;
+      cost=data.usage?.cost??amount;
+      const calls=data.choices?.[0]?.message?.tool_calls?.slice(0,4);
+      if(calls?.length)return calls;
+    } catch { if(parent.aborted) throw parent.reason; }
+    finally {await engine("settle",{id:reservation,model:id,tokens_in,tokens_out,cost});}
+  }
+  throw new Failure(502,"مدل فعال به پرس‌وجوی ابزارها پاسخ نداد.");
+}

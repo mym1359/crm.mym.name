@@ -1,11 +1,24 @@
-import { appOrigin,userClient } from "@/lib/store";
+import { appOrigin, staff, userClient } from "@/lib/store";
+import { salesWrite } from "@/lib/sales/store";
 
 export async function GET(request: Request) {
-  const code=new URL(request.url).searchParams.get("code");
+  const params=new URL(request.url).searchParams;
+  const code=params.get("code");
   if (code && code.length<1024) {
     try {
-      const {error}=await (await userClient(true)).auth.exchangeCodeForSession(code);
-      if (!error) return Response.redirect(appOrigin+"/admin",303);
+      const client=await userClient(true);
+      const {error}=await client.auth.exchangeCodeForSession(code);
+      if (!error) {
+        const member=await staff();
+        if(member) {
+          try {await salesWrite("staff_login");} catch(error) {
+            // Existing sessions continue during the additive schema rollout.
+            if(!(error && typeof error==="object" && "code" in error && error.code==="PGRST202"))throw error;
+          }
+          return Response.redirect(appOrigin+(params.get("recovery")==="1"?"/admin/account":"/admin"),303);
+        }
+        await client.auth.signOut({scope:"local"});
+      }
     } catch { /* The login screen allows a new link. */ }
   }
   return Response.redirect(appOrigin+"/login?error=1",303);

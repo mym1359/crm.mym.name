@@ -36,3 +36,5 @@ dump*.sql
 playwright-report/
 test-results/
 .DS_Store
+
+/.crm-demo/

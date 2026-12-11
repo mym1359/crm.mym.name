@@ -1,9 +1,13 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { Activity, ArrowLeft, ChevronLeft, CircleCheck, FolderOpen, Inbox, MessageCircle, Sparkles } from "lucide-react";
 import { Busy, Empty, Notice, Pill, Source, useData } from "@/components/ui";
+import { AiButton } from "@/components/sales/intelligence";
+import { canEdit, useSales } from "@/components/sales/common";
+import { type LeadMeta, faNumber } from "@/lib/sales/types";
 import { fa, showDate, stages } from "@/lib/domain";
-import type { Dashboard as Data, Lead } from "@/lib/domain";
+import type { Dashboard as Data, Lead, Role } from "@/lib/domain";
 
 const number=(n:number|undefined) => fa.format(n ?? 0);
 const kpis=[
@@ -14,7 +18,9 @@ const kpis=[
 ] as const;
 const topicLabels:Record<string,string>={workflow:"فرایند کاری",assistant:"دستیار هوشمند",analytics:"تحلیل داده",other:"سایر"};
 
-export function LeadTable({items,open}:{items:Lead[];open:(id:string)=>void}) {
+export function LeadTable({items,open,revision=0,role}:{items:Lead[];open:(id:string)=>void;revision?:number;role?:Role}) {
+  const [scores,refreshScores]=useState(0);
+  const {data:meta}=useSales<Record<string,LeadMeta>>("lead_meta_list",{ids:items.map(item=>item.id)},revision+scores,Boolean(items.length));
   if (!items.length) return <Empty>درخواستی در این فهرست نیست.</Empty>;
   return <div className="table-scroll"><table>
     <thead><tr><th>موضوع درخواست</th><th>درخواست‌کننده</th><th>منبع</th><th>مرحله</th><th>آخرین تغییر</th><th><span className="sr-only">باز کردن</span></th></tr></thead>
@@ -23,7 +29,8 @@ export function LeadTable({items,open}:{items:Lead[];open:(id:string)=>void}) {
         <td><button className="row-link" onClick={()=>open(item.id)}>{item.subject}</button></td>
         <td><bdi>{item.name}</bdi>{item.company && <small className="table-company">{item.company}</small>}</td>
         <td><Source source={item.source}/></td>
-        <td><Pill stage={item.stage}/></td>
+        <td><div className="sales-inline"><Pill stage={item.stage}/>{meta?.[item.id]?.contact_id&&<Pill stage="won">تبدیل‌شده</Pill>}{meta?.[item.id]?.ai_score!=null&&<Pill stage={meta[item.id].ai_score!>=70?"won":"review"}>{faNumber(meta[item.id].ai_score!)} از ۱۰۰</Pill>}
+          {role&&canEdit(role)&&<AiButton action="ai_score" id={item.id} label="امتیازدهی" className="text-button" onDone={()=>refreshScores(n=>n+1)}/>}</div></td>
         <td className="table-date">{showDate(item.updated_at,true)}</td>
         <td><button className="row-arrow" aria-label={`باز کردن ${item.subject}`} onClick={()=>open(item.id)}><ChevronLeft size={17}/></button></td>
       </tr>
@@ -72,7 +79,7 @@ export function Dashboard({rev,open}:{rev:number;open:(id:string)=>void}) {
     </div>
     <section className="panel recent-panel">
       <header className="panel-heading"><div><h2>درخواست‌های اخیر</h2><p>پیگیری از آخرین تغییرات</p></div><Link className="text-button" href="/admin?view=leads">مشاهدهٔ همه <ArrowLeft size={16}/></Link></header>
-      <LeadTable items={data.recent} open={open}/>
+      <LeadTable items={data.recent} open={open} revision={rev}/>
     </section>
     <section className="panel analytics-bottom">
       <header className="panel-heading"><div><h2>عملکرد گفتگوها</h2><p>گفتگوهای ثبت‌شده در وب، ویجت و تلگرام</p></div><Sparkles className="subtle-icon" size={22}/></header>

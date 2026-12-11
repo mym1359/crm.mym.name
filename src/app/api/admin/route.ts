@@ -1,3 +1,4 @@
+import { salesWrite } from "@/lib/sales/store";
 import { z } from "zod";
 import { catalog, generate } from "@/lib/models";
 import { retrieve, wikiCitation } from "@/lib/knowledge";
@@ -73,6 +74,41 @@ export async function POST(request: Request) {
       const client=await userClient(true);
       const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:appOrigin+"/auth/callback"}});
       if (error?.status===429) throw new Failure(429,"کمی صبر کنید و دوباره تلاش کنید.");
+      return Response.json({data:true});
+    }
+    if (action==="password_login") {
+      if (demoMode) return Response.json({data:true});
+      const {email,password}=validate(z.object({email:z.email().max(254),password:z.string().min(1).max(128)}),payload);
+      const client=await userClient(true);
+      const {error}=await client.auth.signInWithPassword({email,password});
+      if(error?.status===429)throw new Failure(429,"کمی صبر کنید و دوباره تلاش کنید.");
+      if(error)throw new Failure(401,"ورود با این اطلاعات ممکن نشد.");
+      try {
+        await mayAccess();
+        await salesWrite("staff_login");
+      } catch(error) {
+        await client.auth.signOut({scope:"local"});
+        if(error instanceof Failure&&error.status===401)throw new Failure(401,"ورود با این اطلاعات ممکن نشد.");
+        throw error;
+      }
+      return Response.json({data:true});
+    }
+    if (action==="password_recovery") {
+      if (demoMode) return Response.json({data:true});
+      const {email}=validate(z.object({email:z.email().max(254)}),payload);
+      const client=await userClient(true);
+      const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:appOrigin+"/auth/callback?recovery=1"});
+      if(error?.status===429)throw new Failure(429,"کمی صبر کنید و دوباره تلاش کنید.");
+      return Response.json({data:true});
+    }
+    if (action==="password_update") {
+      await mayAccess();
+      if(demoMode)return Response.json({data:true});
+      const {password}=validate(z.object({password:z.string().min(12).max(128)}),payload);
+      const client=await userClient(true);
+      const {error}=await client.auth.updateUser({password});
+      if(error)throw new Failure(400,"رمز تغییر نکرد. دوباره وارد شوید و رمز قوی تازه‌ای انتخاب کنید.");
+      await salesWrite("staff_password_update");
       return Response.json({data:true});
     }
     if (action==="logout") {

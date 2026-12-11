@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Download, Search, CalendarDays, Send, NotebookPen, MessageCircle, Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { adminGet, adminPost, Busy, Empty, Notice, Pill, Sheet, Source, Submit, useData } from "@/components/ui";
+import { LeadTools } from "@/components/sales/lead-tools";
 import { LeadTable } from "@/components/dashboard";
 import { fa,showDate,sourceLabels,stages } from "@/lib/domain";
 import type { Lead,LeadDetail as LeadData,Role } from "@/lib/domain";
@@ -32,7 +33,7 @@ function saveCSV(records:Lead[]) {
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
-export function Leads({rev,open}:{rev:number;open:(id:string)=>void}) {
+export function Leads({rev,open,role}:{rev:number;open:(id:string)=>void;role:Role}) {
   const [query,setQuery]=useState("");
   const [stage,setStage]=useState("");
   const [source,setSource]=useState("");
@@ -69,7 +70,7 @@ export function Leads({rev,open}:{rev:number;open:(id:string)=>void}) {
       <button className="button secondary" onClick={exportLeads} disabled={exporting}><Download size={17}/>{exporting?"در حال آماده‌سازی…":"خروجی CSV"}</button>
     </div>
     <Notice error>{error||items.error}</Notice>
-    {!items.data ? !items.error&&<Busy/> : <div aria-busy={items.loading}><LeadTable items={items.data.slice(0,50)} open={open}/>
+    {!items.data ? !items.error&&<Busy/> : <div aria-busy={items.loading}><LeadTable items={items.data.slice(0,50)} open={open} revision={rev} role={role}/>
       <Pager page={page} hasNext={items.data.length>50} setPage={setPage}/></div>}
   </section>;
 }
@@ -162,6 +163,7 @@ export function LeadSheet({id,role,close,changed}:{id:string;role:Role;close:()=
           <small className="muted"><CalendarDays size={15}/> ثبت {showDate(data.created_at)}</small>
         </div>
         <Notice error>{error}</Notice><Notice>{note}</Notice>
+        <LeadTools lead={data} writable={canWrite} changed={changed}/>
         {canWrite&&<form className="detail-section form-stack" key={data.revision} onSubmit={(event)=>{
           event.preventDefault();void run("track",{...Object.fromEntries(new FormData(event.currentTarget)),revision:data.revision});
         }}>

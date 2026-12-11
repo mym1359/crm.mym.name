@@ -63,6 +63,11 @@ function keys() {
   return { url,key };
 }
 
+export function anonymousClient() {
+  const { url,key } = keys();
+  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+}
+
 export async function userClient(mutable = false) {
   const jar = await cookies();
   const { url,key } = keys();
@@ -85,8 +90,7 @@ async function call<T>(rpc: "read" | "write" | "engine", action: string, args: o
   if (rpc === "engine") {
     const secret = process.env.CRM_ENGINE_SECRET;
     if (!secret) throw new Failure(503,"اتصال داخلی CRM تنظیم نشده است.");
-    const {url,key}=keys();
-    const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const client=anonymousClient();
     const {data,error}=await client.rpc("mym_crm_engine_gateway",{p_key:secret,p_action:action,p_args:args});
     if (error) throw error;
     return data as T;

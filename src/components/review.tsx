@@ -3,19 +3,23 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CircleCheck, ThumbsDown, ThumbsUp, UserRoundPlus } from "lucide-react";
 import { adminPost, Busy, Empty, Notice, Pill, Submit, useData } from "@/components/ui";
+import { mutate, useSales } from "@/components/sales/common";
+import { salesAuditNames } from "@/lib/sales/audit";
+import { dateLabel } from "@/lib/sales/types";
 import { Pager } from "@/components/leads";
 import { roles,showDate } from "@/lib/domain";
 import type { Role } from "@/lib/domain";
 
 type Feedback = {message_id:string;conversation_id:string;answer:string;rating:number;comment:string;created_at:string};
 type Gap = {id:string;question:string;conversation_id:string;resolved:boolean;created_at:string};
-type Member = {id:string;email:string;role:Role};
+type Member = {id:string;email:string;role:Role;is_active:boolean;last_login_at:string|null};
 type Audit = {id:number;email:string|null;action:string;target:string|null;created_at:string};
 const actionNames:Record<string,string>={
   track:"ذخیرهٔ پیگیری",new_lead:"ثبت درخواست",note:"ثبت یادداشت",portal_reply:"پاسخ به مشتری",
   portal_status:"تغییر وضعیت پنل مشتری",operator_reply:"پاسخ مشاور",conversation_status:"تغییر وضعیت گفتگو",
   save_document:"ذخیرهٔ منبع",delete_document:"حذف منبع",index_document:"ایندکس منبع",save_setting:"ذخیرهٔ تنظیمات",
   new_prompt:"نسخهٔ جدید پرسونا",activate_prompt:"فعال‌سازی پرسونا",member:"تغییر دسترسی",playground:"آزمایش مدل",
+  ...salesAuditNames,
   telegram_broadcast:"درخواست ارسال همگانی",telegram_webhook:"درخواست اتصال وب‌هوک",resolve_gap:"تغییر وضعیت شکاف دانش",
 };
 
@@ -63,8 +67,8 @@ export function Access({role}:{role:Role}) {
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState("");
   const [bad,setBad]=useState(false);
-  const members=useData<Member[]>("users",{},rev);
-  const logs=useData<Audit[]>("audit",{offset:String(page*50)},rev);
+  const members=useSales<Member[]>("staff",{},rev);
+  const logs=useSales<Audit[]>("staff_audit",{offset:page*50},rev);
   return <div className="view-stack">
     <section className="panel form-panel">
       <header className="panel-heading"><div><h2>دسترسی کاربران</h2><p>نقش را به ایمیلی اختصاص دهید که قبلاً در پنل سایت تأیید شده است.</p></div><UserRoundPlus size={22} className="subtle-icon"/></header>
@@ -81,7 +85,21 @@ export function Access({role}:{role:Role}) {
         <Submit busy={busy}>ثبت دسترسی</Submit>
       </form>
       <Notice error={bad}>{note}</Notice><Notice error>{members.error}</Notice>
-      {members.data?<ul className="mini-list">{members.data.map((item)=><li key={item.id}><bdi>{item.email}</bdi><Pill stage={item.role==="owner"?"won":"review"}>{roles[item.role]}</Pill></li>)}</ul>:!members.error&&<Busy/>}
+      <Link href="/admin/account" className="text-button">تنظیم رمز حساب خودم</Link>
+      {members.data?<div className="table-scroll"><table><thead><tr><th>حساب</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>عملیات</th></tr></thead>
+        <tbody>{members.data.map(item=><tr key={item.id}><td><bdi>{item.email}</bdi></td><td>{roles[item.role]}</td>
+          <td><Pill stage={item.is_active?"won":"closed"}>{item.is_active?"فعال":"غیرفعال"}</Pill></td><td>{dateLabel(item.last_login_at,true)}</td>
+          <td className="sales-inline">{item.role!=="owner"&&(role==="owner"||item.role!=="admin")&&<button className="text-button" disabled={busy} onClick={async()=>{
+            if(item.is_active&&!window.confirm("دسترسی این حساب غیرفعال شود؟"))return;
+            setBusy(true);setNote("");setBad(false);try{await mutate("staff_active",{id:item.id,active:!item.is_active});setRev(n=>n+1);}
+            catch(e){setBad(true);setNote((e as Error).message);}finally{setBusy(false);}
+          }}>{item.is_active?"غیرفعال کردن":"فعال کردن"}</button>}
+          {item.is_active&&(role==="owner"||!["owner","admin"].includes(item.role))&&<button className="text-button" disabled={busy} onClick={async()=>{
+            if(!window.confirm("راهنمای بازیابی رمز برای صاحب این حساب ایمیل شود؟"))return;
+            setBusy(true);setNote("");setBad(false);try{await mutate("staff_reset_password",{id:item.id});setNote("راهنمای بازیابی رمز ارسال شد.");setRev(n=>n+1);}
+            catch(e){setBad(true);setNote((e as Error).message);}finally{setBusy(false);}
+          }}>راهنمای بازیابی رمز</button>}</td></tr>)}</tbody>
+      </table></div>:!members.error&&<Busy/>}
     </section>
     <section className="panel list-panel">
       <header className="panel-heading"><div><h2>تاریخچهٔ تغییرات</h2><p>اقدام‌های ثبت‌شدهٔ کاربران پنل</p></div></header>
