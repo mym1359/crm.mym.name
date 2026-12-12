@@ -6,7 +6,7 @@ import { Brand, External, fetchJson, Notice, Sheet, Submit } from "@/components/
 import type { ApiResult } from "@/components/ui";
 import { Citations } from "@/components/inbox";
 import { defaultWidget } from "@/lib/domain";
-import { clientPortalURL, websiteFor } from "@/lib/i18n/locale";
+import { clientPortalFor, websiteFor } from "@/lib/i18n/locale";
 import type { Citation, ConversationStatus, LeadInput, Message, WidgetConfig } from "@/lib/domain";
 import type { ChatEvent } from "@/lib/chat";
 
@@ -48,7 +48,7 @@ export function Chat({config,channel,demo}:{config:WidgetConfig;channel:"web"|"w
   const [ratings,setRatings]=useState<Record<string,1|-1>>({});
   const [feedback,setFeedback]=useState<Visible>();
   const widget=channel==="widget";
-  const url=demo?"/admin":clientPortalURL;
+  const url=demo?"/admin":clientPortalFor(locale);
   const english=locale==="en";
   const greeting=english?(config.greeting_en??t(defaultWidget.greeting)):config.greeting;
   const questions=english?(config.questions_en??defaultWidget.questions.map(q=>t(q))):config.questions;
@@ -192,7 +192,7 @@ export function Chat({config,channel,demo}:{config:WidgetConfig;channel:"web"|"w
         <h1>{t("دستیار مشاورهٔ MYM")}</h1>
         <p>{t("با یک مسئلهٔ واقعی شروع کنید. دربارهٔ خدمات و مسیر همکاری سؤال بپرسید.")}</p>
         <button className="button primary" onClick={()=>setLead(true)} disabled={!ready||busy}>{t("درخواست مشاوره")} <ArrowLeft size={17}/></button>
-        <External href={clientPortalURL} className="chat-side-link">{t("پنل پیگیری درخواست‌ها")}</External>
+        <External href={clientPortalFor(locale)} className="chat-side-link">{t("پنل پیگیری درخواست‌ها")}</External>
       </aside>}
       <section className="chat-panel" aria-label={t("گفتگو")}>
         <header className="chat-panel-head"><div className="inline-actions"><span className="chat-icon"><Sparkles size={19}/></span>
@@ -250,7 +250,7 @@ export function Chat({config,channel,demo}:{config:WidgetConfig;channel:"web"|"w
 }
 
 function Intake({close,submit,demo}:{close:()=>void;submit:(value:LeadInput)=>Promise<void>;demo:boolean}) {
-  const { t }=useCopy();
+  const { t, locale }=useCopy();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   return <Sheet title={t("ثبت درخواست مشاوره")} onClose={close}>
@@ -269,7 +269,7 @@ function Intake({close,submit,demo}:{close:()=>void;submit:(value:LeadInput)=>Pr
       <label>{t("مسئله‌ای که می‌خواهید حل کنید")}<textarea name="body" minLength={2} maxLength={5000} required rows={4}/></label>
       <label className="check"><input type="checkbox" required/> {t("با استفاده از اطلاعات تماس برای پیگیری این درخواست موافقم.")}</label>
       <Notice error>{error}</Notice><Submit busy={busy}>{t("ثبت درخواست مشاوره")}</Submit>
-      <External href={clientPortalURL}>{t("ثبت و پیگیری از پنل مشتری")}</External>
+      <External href={clientPortalFor(locale)}>{t("ثبت و پیگیری از پنل مشتری")}</External>
     </form>
   </Sheet>;
 }

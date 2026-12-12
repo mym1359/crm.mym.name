@@ -14,4 +14,4 @@ export function pathFor(locale: Locale, path: string) {
 }
 
 export const websiteFor = (locale: Locale) => locale==="en" ? "https://www.mym.name/" : "https://www.mym.name/fa/";
-export const clientPortalURL = "https://www.mym.name/fa/portal/?new=1";
+export const clientPortalFor = (locale: Locale) => websiteFor(locale) + "portal/?new=1";
